@@ -1,7 +1,11 @@
 package com.perves.pdftojpg
 
 import android.content.ContentResolver
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.Color as AColor
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import org.apache.poi.ss.usermodel.*
@@ -81,7 +85,7 @@ object ExcelJpgConverter {
         val h = (baseH * factor).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        canvas.drawColor(Color.WHITE)
+        canvas.drawColor(AColor.WHITE)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val xPos = FloatArray(lastCol + 2)
         for (c in firstCol..lastCol) xPos[c + 1] = xPos[c] + widths[c] * factor
@@ -93,14 +97,14 @@ object ExcelJpgConverter {
             for (c in firstCol..lastCol) {
                 val cell = row?.getCell(c)
                 val style = cell?.cellStyle
-                val fill = Color.WHITE
-                paint.color = if (style?.fillPattern == FillPatternType.SOLID_FOREGROUND) fill else Color.WHITE
+                val fill = AColor.WHITE
+                paint.color = if (style?.fillPattern == FillPatternType.SOLID_FOREGROUND) fill else AColor.WHITE
                 canvas.drawRect(x, y, x + widths[c] * factor, y + rh, paint)
-                paint.color = Color.rgb(185,185,185); paint.style = Paint.Style.STROKE; paint.strokeWidth = max(0.6f, factor)
+                paint.color = AColor.rgb(185,185,185); paint.style = Paint.Style.STROKE; paint.strokeWidth = max(0.6f, factor)
                 canvas.drawRect(x, y, x + widths[c] * factor, y + rh, paint); paint.style = Paint.Style.FILL
                 if (cell != null) {
                     val font = s.workbook.getFontAt(style?.fontIndex ?: 0)
-                    paint.color = Color.BLACK
+                    paint.color = AColor.BLACK
                     paint.textSize = max(7f, font.fontHeightInPoints * 1.25f * factor)
                     paint.typeface = Typeface.create(if (font.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT, if (font.italic) Typeface.ITALIC else Typeface.NORMAL)
                     val value = try { formatter.formatCellValue(cell, evaluator) } catch (_: Exception) { formatter.formatCellValue(cell) }
