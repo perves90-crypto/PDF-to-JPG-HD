@@ -20,11 +20,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug APK
+      - name: Build both Android apps
         run: gradle assembleDebug
-      - name: Upload APK
+      - name: Upload Main App APK
         uses: actions/upload-artifact@v4
         with:
           name: PDF-to-JPG-HD-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload Admin App APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDF-to-JPG-HD-Admin-debug
+          path: admin/build/outputs/apk/debug/admin-debug.apk
           if-no-files-found: error
