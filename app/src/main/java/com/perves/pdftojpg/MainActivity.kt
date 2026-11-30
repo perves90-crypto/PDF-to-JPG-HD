@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var status: TextView
     private lateinit var convert: Button
+    private lateinit var openFolderButton: Button
     private var excelUri: Uri? = null
     private lateinit var excelInfo: TextView
     private lateinit var sheetContainer: LinearLayout
@@ -284,7 +286,8 @@ class MainActivity : ComponentActivity() {
             listOf("HD (2x)", "Full HD (3x) - Recommended", "Ultra HD (4x)"))
         root.addView(quality)
         root.addView(space(18))
-        root.addView(actionButton("✨  CONVERT SELECTED SHEETS") { beginExcelConversion() })
+        convert = actionButton("✨  CONVERT SELECTED SHEETS") { beginExcelConversion() }
+        root.addView(convert)
         addProgressAndStatus(root)
     }
 
@@ -295,6 +298,8 @@ class MainActivity : ComponentActivity() {
         root.addView(progress, LinearLayout.LayoutParams(-1, 16))
         status = label("Ready", 14f, Color.rgb(255, 204, 65), Gravity.CENTER)
         root.addView(status)
+        openFolderButton = actionButton("📂  OPEN SAVED FOLDER") { openOutputFolder() }.apply { visibility = View.GONE }
+        root.addView(openFolderButton)
         root.addView(space(10))
         root.addView(label("Large files and Ultra HD images may need extra time and storage.", 12f, Color.rgb(185, 199, 220)))
     }
@@ -322,6 +327,7 @@ class MainActivity : ComponentActivity() {
         val scale = when (quality.selectedItemPosition) { 0 -> 2f; 2 -> 4f; else -> 3f }
         val range = pageRange.text.toString().trim()
         convert.isEnabled = false
+        openFolderButton.visibility = View.GONE
         progress.visibility = View.VISIBLE
         progress.progress = 0
         status.text = "Starting..."
@@ -360,7 +366,8 @@ class MainActivity : ComponentActivity() {
                 renderer.close()
                 fd.close()
                 ui.post {
-                    status.text = "Done! $completed JPG images saved."
+                    status.text = "SUCCESS • 100% • $completed JPG images saved."
+                    openFolderButton.visibility = View.VISIBLE
                     convert.isEnabled = true
                     toast("Conversion complete")
                 }
@@ -384,6 +391,7 @@ class MainActivity : ComponentActivity() {
         val longMode = excelMode.selectedItemPosition == 1
         val scale = when (quality.selectedItemPosition) { 0 -> 2f; 2 -> 4f; else -> 3f }
         convert.isEnabled = false
+        openFolderButton.visibility = View.GONE
         progress.visibility = View.VISIBLE
         progress.progress = 0
         status.text = "Preparing Excel conversion..."
@@ -398,7 +406,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 ui.post {
-                    status.text = "Excel conversion complete! $count JPG images saved."
+                    status.text = "SUCCESS • 100% • $count JPG images saved."
+                    openFolderButton.visibility = View.VISIBLE
                     convert.isEnabled = true
                     toast("Excel conversion complete")
                 }
@@ -407,6 +416,34 @@ class MainActivity : ComponentActivity() {
                     status.text = "Excel error: ${e.message ?: "Unknown error"}"
                     convert.isEnabled = true
                 }
+            }
+        }
+    }
+
+    private fun openOutputFolder() {
+        val tree = folderUri ?: run {
+            toast("Output folder is not selected")
+            return
+        }
+        try {
+            val documentId = DocumentsContract.getTreeDocumentId(tree)
+            val folderDocumentUri = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(folderDocumentUri, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            startActivity(viewIntent)
+        } catch (_: Exception) {
+            try {
+                val pickerIntent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        putExtra(DocumentsContract.EXTRA_INITIAL_URI, tree)
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                }
+                startActivity(pickerIntent)
+            } catch (e: Exception) {
+                toast("Could not open folder: ${e.message ?: "No file manager available"}")
             }
         }
     }
