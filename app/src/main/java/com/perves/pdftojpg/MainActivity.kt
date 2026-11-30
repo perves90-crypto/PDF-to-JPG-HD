@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             if (pages.isEmpty()) toast("No scanned pages returned") else {
                 showScannerProgress("Enhancing and saving ${pages.size} page(s)...")
                 val pageUris = pages.map { it.imageUri }
-                val sourcePdf = scanResult.pdf?.uri
+                val sourcePdf = scanResult?.pdf?.uri
                 worker.execute {
                     try {
                         val saved = scanStore.saveSession(pageUris, scannerMode, scannerScale, sourcePdf)
@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startDocumentScan() {
         val options = GmsDocumentScannerOptions.Builder()
-            .setGalleryImportAllowed(false)
+            .setGalleryImportAllowed(true)
             .setPageLimit(100)
             .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
