@@ -89,57 +89,173 @@ class MainActivity : ComponentActivity() {
         buildScreen()
     }
 
+    private lateinit var pageRoot: LinearLayout
+
     private fun buildScreen() {
+        showHome()
+    }
+
+    private fun basePage(title: String, subtitle: String): LinearLayout {
         val scroll = ScrollView(this)
-        val root = LinearLayout(this).apply {
+        pageRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 26, 22, 22)
-            setBackgroundColor(Color.rgb(17, 17, 17))
+            setPadding(20, 18, 20, 26)
+            setBackgroundColor(Color.rgb(12, 17, 31))
         }
-        val heading = TextView(this).apply {
-            text = "PDF to JPG HD"
-            textSize = 28f
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 4, 0, 16)
+        }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 36f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(201, 162, 39))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, 12, 0, 4)
+            setPadding(0, 0, 18, 0)
+            setOnClickListener { showHome() }
         }
-        root.addView(heading)
-        root.addView(label("PROFESSIONAL PDF CONVERTER • BLACK & GOLD", 12f, Color.LTGRAY, Gravity.CENTER))
+        header.addView(back)
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(label(title, 22f, Color.WHITE))
+        titles.addView(label(subtitle, 12f, Color.rgb(180, 194, 218)))
+        header.addView(titles)
+        pageRoot.addView(header)
+        scroll.addView(pageRoot)
+        setContentView(scroll)
+        return pageRoot
+    }
+
+    private fun showHome() {
+        val root = basePage("PDF to JPG HD", "SMART CONVERTER  •  HD QUALITY")
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(18, 24, 18, 24)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(36, 49, 78), Color.rgb(17, 25, 45), Color.rgb(91, 61, 12))
+            ).apply { cornerRadius = 28f; setStroke(2, Color.rgb(224, 170, 39)) }
+            elevation = 12f
+        }
+        hero.addView(label("CONVERT  •  SAVE  •  SHARE", 12f, Color.rgb(255, 211, 91), Gravity.CENTER))
+        hero.addView(label("Your files.\nBeautifully converted.", 25f, Color.WHITE, Gravity.CENTER))
+        hero.addView(label("High-resolution JPG images in a few taps", 13f, Color.rgb(220, 228, 242), Gravity.CENTER))
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2))
+        root.addView(space(22))
+        root.addView(label("CHOOSE A CONVERTER", 13f, Color.rgb(255, 204, 65)))
+        root.addView(space(10))
+        root.addView(homeCard("📕", "PDF  to  JPG", "Convert pages • Select page range • HD / Full HD / Ultra HD", intArrayOf(Color.rgb(244, 76, 66), Color.rgb(166, 25, 35))) { showPdfPage() })
+        root.addView(space(14))
+        root.addView(homeCard("📊", "EXCEL  to  JPG", "Choose sheets • Short JPG • Long JPG", intArrayOf(Color.rgb(23, 184, 119), Color.rgb(10, 105, 83))) { showExcelPage() })
         root.addView(space(20))
-        root.addView(actionButton("1. Select PDF File") { pdfPicker.launch(arrayOf("application/pdf")) })
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        footer.addView(smallHomeCard("⚙", "Settings", "Quality & options") { showPdfPage() }, LinearLayout.LayoutParams(0, -2, 1f))
+        footer.addView(View(this), LinearLayout.LayoutParams(10, 1))
+        footer.addView(smallHomeCard("✦", "About App", "PDF to JPG HD") {
+            android.app.AlertDialog.Builder(this).setTitle("PDF to JPG HD")
+                .setMessage("Convert PDF pages and Excel sheets into high-quality JPG images.")
+                .setPositiveButton("OK", null).show()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(footer)
+        root.addView(space(18))
+        root.addView(label("FAST  •  SIMPLE  •  HIGH QUALITY", 11f, Color.rgb(165, 180, 205), Gravity.CENTER))
+    }
+
+    private fun homeCard(icon: String, title: String, detail: String, colors: IntArray, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(18, 18, 16, 18)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors
+            ).apply { cornerRadius = 24f; setStroke(2, Color.argb(150, 255, 255, 255)) }
+            elevation = 14f
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val symbol = TextView(this).apply {
+            text = icon
+            textSize = 38f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 14, 0)
+        }
+        card.addView(symbol)
+        val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        copy.addView(label(title, 20f, Color.WHITE))
+        copy.addView(label(detail, 12f, Color.rgb(245, 247, 252)))
+        card.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(label("›", 34f, Color.WHITE, Gravity.CENTER))
+        return card
+    }
+
+    private fun smallHomeCard(icon: String, title: String, detail: String, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(10, 16, 10, 16)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(30, 41, 62)); cornerRadius = 20f
+                setStroke(1, Color.rgb(78, 98, 130))
+            }
+            elevation = 7f
+            setOnClickListener { action() }
+        }
+        card.addView(label(icon, 27f, Color.rgb(255, 204, 65), Gravity.CENTER))
+        card.addView(label(title, 15f, Color.WHITE, Gravity.CENTER))
+        card.addView(label(detail, 10f, Color.rgb(185, 199, 220), Gravity.CENTER))
+        return card
+    }
+
+    private fun showPdfPage() {
+        val root = basePage("PDF to JPG", "SELECT FILE • PAGES • QUALITY")
+        root.addView(actionButton("📂  Select PDF File") { pdfPicker.launch(arrayOf("application/pdf")) })
         pdfInfo = label("No PDF selected", 13f, Color.WHITE)
         root.addView(pdfInfo)
         root.addView(space(12))
-        root.addView(actionButton("2. Select JPG Output Folder") { folderPicker.launch(null) })
+        root.addView(actionButton("📁  Select JPG Output Folder") { folderPicker.launch(null) })
         folderInfo = label("No output folder selected", 13f, Color.WHITE)
         root.addView(folderInfo)
-        root.addView(space(20))
-        root.addView(label("Pages to convert", 16f, Color.rgb(201, 162, 39)))
+        root.addView(space(18))
+        root.addView(label("Pages to convert", 16f, Color.rgb(255, 204, 65)))
         pageRange = EditText(this).apply {
             hint = "Blank = all pages; e.g. 1-29,30,100"
-            setHintTextColor(Color.LTGRAY)
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            isSingleLine = true
+            setHintTextColor(Color.rgb(165, 180, 205))
+            setTextColor(Color.WHITE); textSize = 14f; isSingleLine = true
             setPadding(14, 12, 14, 12)
-            setBackgroundColor(Color.rgb(42, 42, 42))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(30, 41, 62)); cornerRadius = 14f
+                setStroke(1, Color.rgb(82, 105, 143))
+            }
         }
         root.addView(pageRange, LinearLayout.LayoutParams(-1, -2))
-        root.addView(label("Use commas for individual pages and hyphens for ranges.", 12f, Color.LTGRAY))
+        root.addView(label("Use commas for individual pages and hyphens for ranges.", 12f, Color.rgb(185, 199, 220)))
         root.addView(space(14))
-        root.addView(label("Image quality", 16f, Color.rgb(201, 162, 39)))
+        root.addView(label("Image quality", 16f, Color.rgb(255, 204, 65)))
         quality = Spinner(this)
         quality.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("HD (2x)", "Full HD (3x) - Recommended", "Ultra HD (4x)"))
         root.addView(quality)
-        root.addView(space(22))
-        root.addView(label("EXCEL TO JPG HD", 21f, Color.rgb(201,162,39), Gravity.CENTER))
-        root.addView(label("Supports .XLS and .XLSX workbooks", 12f, Color.LTGRAY, Gravity.CENTER))
-        root.addView(actionButton("1. Select Excel File (.xls / .xlsx)") { excelPicker.launch(arrayOf("application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) })
+        root.addView(space(18))
+        convert = actionButton("✨  START PDF CONVERSION") { beginConversion() }
+        root.addView(convert)
+        addProgressAndStatus(root)
+    }
+
+    private fun showExcelPage() {
+        val root = basePage("Excel to JPG", "SELECT WORKBOOK • SHEETS • LAYOUT")
+        root.addView(actionButton("📂  Select Excel File (.xls / .xlsx)") {
+            excelPicker.launch(arrayOf("application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"))
+        })
         excelInfo = label("No Excel file selected", 13f, Color.WHITE)
         root.addView(excelInfo)
-        root.addView(label("2. Choose sheets (none selected automatically)", 15f, Color.rgb(201,162,39)))
+        root.addView(space(12))
+        root.addView(actionButton("📁  Select JPG Output Folder") { folderPicker.launch(null) })
+        folderInfo = label(if (folderUri == null) "No output folder selected" else "Output folder selected", 13f, Color.WHITE)
+        root.addView(folderInfo)
+        root.addView(space(14))
+        root.addView(label("Choose sheets (none selected automatically)", 15f, Color.rgb(255, 204, 65)))
         val sheetActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         sheetActions.addView(actionButton("Select All") {
             for (i in 0 until sheetContainer.childCount) (sheetContainer.getChildAt(i) as? CheckBox)?.isChecked = true
@@ -148,24 +264,39 @@ class MainActivity : ComponentActivity() {
             for (i in 0 until sheetContainer.childCount) (sheetContainer.getChildAt(i) as? CheckBox)?.isChecked = false
         }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(sheetActions)
-        sheetContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 4, 8, 4) }
+        sheetContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(10, 8, 10, 8)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(25, 36, 56)); cornerRadius = 16f
+            }
+        }
         root.addView(sheetContainer)
-        root.addView(label("3. JPG layout", 15f, Color.rgb(201,162,39)))
+        root.addView(space(14))
+        root.addView(label("JPG layout", 15f, Color.rgb(255, 204, 65)))
         excelMode = Spinner(this)
-        excelMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("SHORT JPG • Split into separate pages", "LONG JPG • Entire sheet in one long image"))
+        excelMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("SHORT JPG • Split into separate pages", "LONG JPG • Entire sheet in one long image"))
         root.addView(excelMode)
-        root.addView(actionButton("CONVERT SELECTED EXCEL SHEETS") { beginExcelConversion() })
+        root.addView(space(14))
+        root.addView(label("Image quality", 15f, Color.rgb(255, 204, 65)))
+        quality = Spinner(this)
+        quality.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("HD (2x)", "Full HD (3x) - Recommended", "Ultra HD (4x)"))
+        root.addView(quality)
         root.addView(space(18))
-        convert = actionButton("START PDF CONVERSION") { beginConversion() }
-        root.addView(convert)
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
+        root.addView(actionButton("✨  CONVERT SELECTED SHEETS") { beginExcelConversion() })
+        addProgressAndStatus(root)
+    }
+
+    private fun addProgressAndStatus(root: LinearLayout) {
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; visibility = View.GONE
+        }
         root.addView(progress, LinearLayout.LayoutParams(-1, 16))
-        status = label("Ready", 14f, Color.rgb(201, 162, 39), Gravity.CENTER)
+        status = label("Ready", 14f, Color.rgb(255, 204, 65), Gravity.CENTER)
         root.addView(status)
-        root.addView(space(12))
-        root.addView(label("Pages are rendered one at a time. Very large PDFs and Ultra HD images need extra time and storage.", 12f, Color.LTGRAY))
-        scroll.addView(root)
-        setContentView(scroll)
+        root.addView(space(10))
+        root.addView(label("Large files and Ultra HD images may need extra time and storage.", 12f, Color.rgb(185, 199, 220)))
     }
 
     private fun readPageCount(uri: Uri) {
