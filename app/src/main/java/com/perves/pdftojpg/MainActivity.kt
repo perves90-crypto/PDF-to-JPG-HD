@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 14f
-            singleLine = true
+            isSingleLine = true
             setPadding(14, 12, 14, 12)
             setBackgroundColor(Color.rgb(42, 42, 42))
         }
