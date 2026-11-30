@@ -30,6 +30,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var status: TextView
     private lateinit var convert: Button
+    private var excelUri: Uri? = null
+    private lateinit var excelInfo: TextView
+    private lateinit var sheetContainer: LinearLayout
+    private lateinit var excelMode: Spinner
+    private val selectedSheets = linkedSetOf<Int>()
 
     private val pdfPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -37,6 +42,38 @@ class MainActivity : ComponentActivity() {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             pdfInfo.text = "PDF selected: ${uri.lastPathSegment ?: "document"}"
             readPageCount(uri)
+        }
+    }
+    private val excelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            excelUri = uri
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            excelInfo.text = "Reading workbook sheets..."
+            sheetContainer.removeAllViews()
+            selectedSheets.clear()
+            worker.execute {
+                try {
+                    val names = ExcelJpgConverter.sheetNames(contentResolver, uri)
+                    ui.post {
+                        excelInfo.text = "Excel selected • ${names.size} sheets • Select the sheets to convert"
+                        names.forEachIndexed { index, name ->
+                            val check = CheckBox(this).apply {
+                                text = name
+                                setTextColor(Color.WHITE)
+                                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(201,162,39))
+                                setPadding(4, 4, 4, 4)
+                                isChecked = false
+                                setOnCheckedChangeListener { _, checked ->
+                                    if (checked) selectedSheets.add(index) else selectedSheets.remove(index)
+                                }
+                            }
+                            sheetContainer.addView(check)
+                        }
+                    }
+                } catch (e: Exception) {
+                    ui.post { excelInfo.text = "Excel error: ${e.message}" }
+                }
+            }
         }
     }
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -96,8 +133,30 @@ class MainActivity : ComponentActivity() {
         quality.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
             listOf("HD (2x)", "Full HD (3x) - Recommended", "Ultra HD (4x)"))
         root.addView(quality)
+        root.addView(space(22))
+        root.addView(label("EXCEL TO JPG HD", 21f, Color.rgb(201,162,39), Gravity.CENTER))
+        root.addView(label("Supports .XLS and .XLSX workbooks", 12f, Color.LTGRAY, Gravity.CENTER))
+        root.addView(actionButton("1. Select Excel File (.xls / .xlsx)") { excelPicker.launch(arrayOf("application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) })
+        excelInfo = label("No Excel file selected", 13f, Color.WHITE)
+        root.addView(excelInfo)
+        root.addView(label("2. Choose sheets (none selected automatically)", 15f, Color.rgb(201,162,39)))
+        val sheetActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        sheetActions.addView(actionButton("Select All") {
+            for (i in 0 until sheetContainer.childCount) (sheetContainer.getChildAt(i) as? CheckBox)?.isChecked = true
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        sheetActions.addView(actionButton("Clear") {
+            for (i in 0 until sheetContainer.childCount) (sheetContainer.getChildAt(i) as? CheckBox)?.isChecked = false
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(sheetActions)
+        sheetContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 4, 8, 4) }
+        root.addView(sheetContainer)
+        root.addView(label("3. JPG layout", 15f, Color.rgb(201,162,39)))
+        excelMode = Spinner(this)
+        excelMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("SHORT JPG • Split into separate pages", "LONG JPG • Entire sheet in one long image"))
+        root.addView(excelMode)
+        root.addView(actionButton("CONVERT SELECTED EXCEL SHEETS") { beginExcelConversion() })
         root.addView(space(18))
-        convert = actionButton("START CONVERSION") { beginConversion() }
+        convert = actionButton("START PDF CONVERSION") { beginConversion() }
         root.addView(convert)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
         root.addView(progress, LinearLayout.LayoutParams(-1, 16))
@@ -177,6 +236,44 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 ui.post {
                     status.text = "Error: ${e.message ?: "Unknown error"}"
+                    convert.isEnabled = true
+                }
+            }
+        }
+    }
+
+
+    private fun beginExcelConversion() {
+        val source = excelUri
+        val target = folderUri
+        if (source == null) { toast("Select an Excel file first"); return }
+        if (target == null) { toast("Select an output folder first"); return }
+        val chosen = selectedSheets.toList().sorted()
+        if (chosen.isEmpty()) { toast("Select at least one sheet"); return }
+        val longMode = excelMode.selectedItemPosition == 1
+        val scale = when (quality.selectedItemPosition) { 0 -> 2f; 2 -> 4f; else -> 3f }
+        convert.isEnabled = false
+        progress.visibility = View.VISIBLE
+        progress.progress = 0
+        status.text = "Preparing Excel conversion..."
+        worker.execute {
+            try {
+                val folder = DocumentFile.fromTreeUri(this, target) ?: throw IOException("Output folder unavailable")
+                val count = ExcelJpgConverter.convert(contentResolver, source, folder, chosen, longMode, scale) { done, total, file ->
+                    val percent = if (total == 0) 100 else done * 100 / total
+                    ui.post {
+                        progress.progress = percent
+                        status.text = "Saved $file • $done / $total ($percent%)"
+                    }
+                }
+                ui.post {
+                    status.text = "Excel conversion complete! $count JPG images saved."
+                    convert.isEnabled = true
+                    toast("Excel conversion complete")
+                }
+            } catch (e: Exception) {
+                ui.post {
+                    status.text = "Excel error: ${e.message ?: "Unknown error"}"
                     convert.isEnabled = true
                 }
             }
