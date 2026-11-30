@@ -99,7 +99,7 @@ object ExcelJpgConverter {
                 paint.color = Color.rgb(185,185,185); paint.style = Paint.Style.STROKE; paint.strokeWidth = max(0.6f, factor)
                 canvas.drawRect(x, y, x + widths[c] * factor, y + rh, paint); paint.style = Paint.Style.FILL
                 if (cell != null) {
-                    val font = cell.sheet.workbook.getFontAt(style?.fontIndex ?: 0)
+                    val font = s.workbook.getFontAt(style?.fontIndex ?: 0)
                     paint.color = Color.BLACK
                     paint.textSize = max(7f, font.fontHeightInPoints * 1.25f * factor)
                     paint.typeface = Typeface.create(if (font.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT, if (font.italic) Typeface.ITALIC else Typeface.NORMAL)
