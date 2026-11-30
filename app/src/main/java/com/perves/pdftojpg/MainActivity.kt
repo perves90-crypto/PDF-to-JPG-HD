@@ -437,8 +437,14 @@ class MainActivity : ComponentActivity() {
         text = caption
         isAllCaps = false
         textSize = 15f
-        setTextColor(Color.rgb(17, 17, 17))
-        setBackgroundColor(Color.rgb(201, 162, 39))
+        setTypeface(null, android.graphics.Typeface.BOLD)
+        setTextColor(Color.rgb(20, 27, 42))
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.rgb(255, 218, 105), Color.rgb(255, 178, 35))
+        ).apply { cornerRadius = 18f; setStroke(1, Color.rgb(255, 235, 170)) }
+        elevation = 7f
+        setPadding(14, 10, 14, 10)
         setOnClickListener { action() }
     }
 
