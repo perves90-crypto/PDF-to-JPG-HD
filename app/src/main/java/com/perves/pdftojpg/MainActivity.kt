@@ -13,7 +13,11 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import androidx.documentfile.provider.DocumentFile
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -21,6 +25,28 @@ import kotlin.math.ceil
 
 class MainActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val scanStore by lazy { DocumentScanStore(this) }
+    private var scannerScale = 4
+    private var scannerMode = "TYPED"
+    private val scannerLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+            val pages = scanResult?.pages.orEmpty()
+            if (pages.isEmpty()) toast("No scanned pages returned") else {
+                showScannerProgress("Enhancing and saving ${pages.size} page(s)...")
+                val pageUris = pages.map { it.imageUri }
+                val sourcePdf = scanResult.pdf?.uri
+                worker.execute {
+                    try {
+                        val saved = scanStore.saveSession(pageUris, scannerMode, scannerScale, sourcePdf)
+                        ui.post { showScanHistory(); toast("${saved.serial} saved successfully") }
+                    } catch (e: Exception) {
+                        ui.post { toast("Could not save scan: ${e.message ?: "Unknown error"}"); showScannerPage() }
+                    }
+                }
+            }
+        } else if (result.resultCode == RESULT_CANCELED) showScannerPage()
+    }
     private val ui = Handler(Looper.getMainLooper())
     private var pdfUri: Uri? = null
     private var folderUri: Uri? = null
@@ -151,6 +177,8 @@ class MainActivity : ComponentActivity() {
         root.addView(space(14))
         root.addView(homeCard("📊", "EXCEL  to  JPG", "Choose sheets • Short JPG • Long JPG", intArrayOf(Color.rgb(23, 184, 119), Color.rgb(10, 105, 83))) { showExcelPage() })
         root.addView(space(20))
+        root.addView(homeCard("📷", "HD DOCUMENT SCANNER", "Auto document detection • A4 PDF • 4X / 8X HD • Scan history", intArrayOf(Color.rgb(39, 61, 94), Color.rgb(105, 75, 20))) { showScannerPage() })
+        root.addView(space(20))
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         footer.addView(smallHomeCard("⚙", "Settings", "Quality & options") { showPdfPage() }, LinearLayout.LayoutParams(0, -2, 1f))
         footer.addView(View(this), LinearLayout.LayoutParams(10, 1))
@@ -208,6 +236,93 @@ class MainActivity : ComponentActivity() {
         card.addView(label(title, 15f, Color.WHITE, Gravity.CENTER))
         card.addView(label(detail, 10f, Color.rgb(185, 199, 220), Gravity.CENTER))
         return card
+    }
+
+
+    private fun showScannerPage() {
+        val root = basePage("HD Document Scanner", "AUTO EDGE DETECTION • A4 • HIGH DEFINITION")
+        root.addView(label("Automatic document detection, perspective correction, rotation and document cleaning powered by Google ML Kit.", 13f, Color.WHITE))
+        root.addView(space(10))
+        root.addView(label("TEXT ENHANCEMENT", 14f, Color.rgb(255, 204, 65)))
+        val mode = Spinner(this)
+        mode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("Typed text • crisp black & white", "Handwritten • preserve strokes in grayscale"))
+        mode.setSelection(if (scannerMode == "TYPED") 0 else 1)
+        mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                scannerMode = if (position == 0) "TYPED" else "HANDWRITTEN"
+            }
+        }
+        root.addView(mode)
+        root.addView(space(10))
+        root.addView(label("OUTPUT RESOLUTION", 14f, Color.rgb(255, 204, 65)))
+        val resolution = Spinner(this)
+        resolution.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("4X HD • A4 300 DPI", "8X HD • A4 600 DPI"))
+        resolution.setSelection(if (scannerScale == 4) 0 else 1)
+        resolution.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                scannerScale = if (position == 0) 4 else 8
+            }
+        }
+        root.addView(resolution)
+        root.addView(space(16))
+        root.addView(actionButton("📷  START CAMERA SCAN") { startDocumentScan() })
+        root.addView(space(8))
+        root.addView(label("The scanner detects page edges and corrects perspective. Use its on-screen shutter for manual capture, or let auto detection capture the page.", 11f, Color.rgb(185, 199, 220)))
+        root.addView(space(18))
+        root.addView(actionButton("📚  VIEW SCAN DASHBOARD") { showScanHistory() })
+        root.addView(space(10))
+        root.addView(label("Each scan is saved in the app and copied to Pictures / PDF to JPG HD / Scans and Downloads / PDF to JPG HD / Scans.", 12f, Color.rgb(185, 199, 220)))
+    }
+
+    private fun startDocumentScan() {
+        val options = GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(false)
+            .setPageLimit(100)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build()
+        val scanner = GmsDocumentScanning.getClient(options)
+        toast("Opening scanner. First use may download scanner components.")
+        scanner.getStartScanIntent(this)
+            .addOnSuccessListener { sender -> scannerLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+            .addOnFailureListener { error -> toast("Scanner unavailable: ${error.localizedMessage ?: "Check Google Play services"}") }
+    }
+
+    private fun showScannerProgress(message: String) {
+        val root = basePage("Saving Scan", "PLEASE WAIT")
+        root.addView(ProgressBar(this).apply { isIndeterminate = true })
+        root.addView(label(message, 14f, Color.WHITE, Gravity.CENTER))
+    }
+
+    private fun showScanHistory() {
+        val root = basePage("Scan Dashboard", "SAVED DOCUMENTS • SERIAL ORDER")
+        root.addView(actionButton("＋  NEW SCAN") { showScannerPage() })
+        root.addView(space(12))
+        val entries = scanStore.getHistory()
+        root.addView(label("TOTAL SCANS: ${entries.size}", 14f, Color.rgb(255, 204, 65)))
+        if (entries.isEmpty()) root.addView(label("No scans saved yet. Start your first camera scan.", 14f, Color.WHITE))
+        entries.forEach { entry ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(14, 12, 14, 12)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(28, 40, 62)); cornerRadius = 16f; setStroke(1, Color.rgb(89, 108, 140))
+                }
+            }
+            card.addView(label(entry.serial, 17f, Color.rgb(255, 204, 65)))
+            card.addView(label("${entry.date} • ${entry.pageCount} page(s)", 12f, Color.WHITE))
+            card.addView(label("${entry.mode} • ${entry.resolution} • A4 PDF + JPG", 11f, Color.rgb(185, 199, 220)))
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            actions.addView(actionButton("OPEN PDF") { scanStore.openPdf(entry) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(actionButton("SHARE") { scanStore.sharePdf(entry) }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(actionButton("DELETE") {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Delete ${entry.serial}?")
+                    .setMessage("This removes the saved app copy. Gallery copies are not deleted.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ -> scanStore.delete(entry); showScanHistory() }.show()
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(actions); root.addView(card); root.addView(space(10))
+        }
     }
 
     private fun showPdfPage() {
