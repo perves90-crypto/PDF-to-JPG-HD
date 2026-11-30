@@ -93,14 +93,14 @@ object ExcelJpgConverter {
             for (c in firstCol..lastCol) {
                 val cell = row?.getCell(c)
                 val style = cell?.cellStyle
-                val fill = style?.let { poiColor(it.fillForegroundColorColor) } ?: Color.WHITE
+                val fill = style?.let { indexedColor(s.workbook, it.fillForegroundColor) } ?: Color.WHITE
                 paint.color = if (style?.fillPattern == FillPatternType.SOLID_FOREGROUND) fill else Color.WHITE
                 canvas.drawRect(x, y, x + widths[c] * factor, y + rh, paint)
                 paint.color = Color.rgb(185,185,185); paint.style = Paint.Style.STROKE; paint.strokeWidth = max(0.6f, factor)
                 canvas.drawRect(x, y, x + widths[c] * factor, y + rh, paint); paint.style = Paint.Style.FILL
                 if (cell != null) {
                     val font = cell.sheet.workbook.getFontAt(style?.fontIndex ?: 0)
-                    paint.color = poiColor(font.xssfColor)
+                    paint.color = indexedColor(s.workbook, font.color)
                     paint.textSize = max(7f, font.fontHeightInPoints * 1.25f * factor)
                     paint.typeface = Typeface.create(if (font.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT, if (font.italic) Typeface.ITALIC else Typeface.NORMAL)
                     val value = try { formatter.formatCellValue(cell, evaluator) } catch (_: Exception) { formatter.formatCellValue(cell) }
@@ -142,11 +142,8 @@ object ExcelJpgConverter {
         return out
     }
 
-    private fun poiColor(color: Color?): Int = try {
-        if (color == null) Color.BLACK else Color.rgb(color.rgb[0].toInt() and 255, color.rgb[1].toInt() and 255, color.rgb[2].toInt() and 255)
-    } catch (_: Exception) { Color.BLACK }
-    private fun poiColor(color: org.apache.poi.xssf.usermodel.XSSFColor?): Int = try {
-        val rgb = color?.rgb ?: return Color.BLACK
-        Color.rgb(rgb[0].toInt() and 255, rgb[1].toInt() and 255, rgb[2].toInt() and 255)
+    private fun indexedColor(workbook: Workbook, index: Short): Int = try {
+        val rgb = workbook.getCustomPalette().getColor(index)?.triplet
+        if (rgb == null) Color.BLACK else Color.rgb(rgb[0].toInt() and 255, rgb[1].toInt() and 255, rgb[2].toInt() and 255)
     } catch (_: Exception) { Color.BLACK }
 }
